@@ -54,16 +54,8 @@ def collect_changes():
     status = run_git("status", "--short")
     diff = run_git("diff", "--staged")
     # status --short 한 줄 = "XY 경로". X = add한 쪽, Y = add 안 한 쪽.
-    #   "M  gitgen.py" → line[1] 은 " " (공백): add 끝남
-    #   " M README.md" → line[1] 은 "M"        : 고쳤지만 add 안 함
-    #   "?? prompt.py" → line[1] 은 "?"        : 새 파일, add 안 함
-    #   line[3:] 은 4번째 글자부터 끝까지 = 파일 이름
-    left_out = []
-    for line in status.splitlines():
-        # TODO 빈칸 1 (2줄): 두 번째 글자가 공백이 아니면, 파일 이름을 left_out에 넣는다
-        if line[1] != " ":
-            left_out.append(line[3:])
-
+    # Y가 비어 있지 않으면(수정 후 add 안 함 " M", 새 파일 "??") 이번 커밋에 안 들어간다.
+    left_out = [line[3:] for line in status.splitlines() if line[1] != " "]
     return status, diff, left_out
 
 
@@ -96,10 +88,21 @@ def call_ai(prompt, model=DEFAULT_MODEL, temperature=DEFAULT_TEMPERATURE,
             data = json.load(res)
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", errors="replace")
-        hint = {401: "API Key가 올바른지 확인하세요",
-                403: "이 키로 해당 모델/기능을 쓸 권한이 없습니다",
-                404: "모델 이름이 올바른지 확인하세요",
-                429: "요청이 너무 많거나 한도를 넘었습니다. 잠시 후 다시 시도하세요"}.get(e.code, "")
+        # 서버가 보낸 JSON에서 error.type과 message만 뽑아 한 줄로 보인다.
+        # 뽑을 수 없으면(JSON이 아니면) 받은 글을 그대로 둔다.
+        try:
+            err = json.loads(detail)["error"]
+            detail = f'{err["type"]}: {err["message"]}  (request_id: {json.loads(detail).get("request_id", "-")})'
+        except (ValueError, KeyError, TypeError):
+            pass
+        hint = {
+            # TODO 빈칸 (2줄): 400과 401 안내 문구. 팀원이 "먼저 무엇을 확인할지" 알 수 있게.
+            400: "보낸 값(모델, temperature 같은 파라미터)을 확인하세요",
+            401: "본문이 invalid x-api-key면 주소(GITGEN_API_URL)를, 아니면 키를 확인하세요",
+            403: "이 키로 해당 모델/기능을 쓸 권한이 없습니다",
+            404: "모델 이름(GITGEN_MODEL 또는 --model)이 올바른지 확인하세요",
+            429: "요청이 너무 많거나 한도를 넘었습니다. 잠시 후 다시 시도하세요",
+        }.get(e.code, "")
         sys.exit(f"[API 오류 {e.code}] {hint}\n{detail}".rstrip())
     except urllib.error.URLError as e:
         sys.exit(f"[네트워크 오류] 서버에 연결할 수 없습니다: {e.reason}")
@@ -139,7 +142,6 @@ def main():
     if not status.strip():
         print("변경 사항이 없습니다")
         return
-    # TODO 빈칸 2 (2칸): add한 변경(diff)이 비어 있으면 안내만 하고 여기서 끝낸다
     if not diff.strip():
         print("add한 변경이 없습니다. 커밋할 파일을 먼저 git add 하세요.")
         print("  add 안 한 파일: " + ", ".join(left_out))
