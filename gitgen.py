@@ -133,8 +133,9 @@ def cmd_ping():
 def main():
     if len(sys.argv) >= 2 and sys.argv[1] == "ping":
         return cmd_ping()
-    if len(sys.argv) < 2 or sys.argv[1] != "commit":
-        sys.exit("사용법: python gitgen.py commit | python gitgen.py ping")
+    if len(sys.argv) < 2 or sys.argv[1] not in ("commit", "pr"):
+        sys.exit("사용법: python gitgen.py commit | pr | ping")
+    cmd = sys.argv[1]
 
     ensure_repo_root()
     status, diff, left_out = collect_changes()
@@ -146,27 +147,36 @@ def main():
         print("add한 변경이 없습니다. 커밋할 파일을 먼저 git add 하세요.")
         print("  add 안 한 파일: " + ", ".join(left_out))
         return
-
-    print_section("변경 파일 (git status)", status)
-    print_section("변경 내용 (git diff --staged)", diff)
     if left_out:
         print("[안내] 이번 커밋에 들어가지 않는 변경: " + ", ".join(left_out))
 
-    prompt = (
-        "다음 git 변경 사항을 보고 커밋 메시지를 한국어로 쓰세요.\n"
-        "규칙:\n"
-        "- 첫 줄은 제목 한 줄, 그다음 빈 줄, 그다음 본문\n"
-        "- 본문은 '- '로 시작하는 불릿 1~2개, 바뀐 파일 이름을 넣을 것\n"
-        "- 마크다운, 이름표(제목:, 본문:), 백틱, 따옴표 없이 커밋 메시지만\n"
-        "예시:\n"
-        "로그인 실패 메시지 개선\n\n"
-        "- auth.py: 비밀번호 오류와 계정 없음 메시지를 분리\n\n"
-        f"[변경 파일]\n{status}\n[diff]\n{diff}"
-    )
+    changes = f"[변경 파일]\n{status}\n[diff]\n{diff}"
 
-    title = call_ai(prompt)
-    print_section("커밋메세지 제목", title)
+    if cmd == "commit":
+        prompt = (
+            "다음 git 변경 사항을 보고 커밋 메시지를 한국어로 쓰세요.\n"
+            "규칙:\n"
+            "- 첫 줄은 제목 한 줄, 그다음 빈 줄, 그다음 본문\n"
+            "- 본문은 '- '로 시작하는 불릿 1~2개, 바뀐 파일 이름을 넣을 것\n"
+            "- 마크다운, 이름표(제목:, 본문:), 백틱, 따옴표 없이 커밋 메시지만\n"
+            "예시:\n로그인 실패 메시지 개선\n\n- auth.py: 비밀번호 오류와 계정 없음 메시지를 분리\n\n"
+            + changes
+        )
+        label = "커밋 메시지"
+    else:
+        prompt = (
+            "다음 git 변경 사항을 보고 Pull Request 제목과 본문을 한국어로 쓰세요.\n"
+            "규칙:\n"
+            # TODO 빈칸: PR 규칙 2~3줄. 위 commit 규칙처럼 "- …\n" 모양으로.
+            "-제목 1줄(최대 80자)로 지정합니다. \n"
+            "-본문에 Why, What, How to Test 섹션 헤더를 만드세요\n"
+            "- 섹션마다 불릿을 1개 이상 만드세요\n\n"
+            + changes
+        )
+        label = "PR 초안"
 
+    result = call_ai(prompt)
+    print_section(label, result)
 
 if __name__ == "__main__":
     main()
