@@ -1,9 +1,10 @@
 """gitgen - git 변경 사항으로 커밋 메시지/PR 초안을 만드는 CLI.
 
-스텝 1: Git 수집 (commit)
-스텝 2: AI API 단독 호출 확인 (ping)
-사용법: python gitgen.py commit | python gitgen.py ping
+사용법:
+  python gitgen.py commit | pr | ping
+  python gitgen.py pr --max-tokens 500 --temperature 0.7 --model 모델이름
 """
+import argparse
 import json
 import os
 import subprocess
@@ -96,7 +97,6 @@ def call_ai(prompt, model=DEFAULT_MODEL, temperature=DEFAULT_TEMPERATURE,
         except (ValueError, KeyError, TypeError):
             pass
         hint = {
-            # TODO 빈칸 (2줄): 400과 401 안내 문구. 팀원이 "먼저 무엇을 확인할지" 알 수 있게.
             400: "보낸 값(모델, temperature 같은 파라미터)을 확인하세요",
             401: "본문이 invalid x-api-key면 주소(GITGEN_API_URL)를, 아니면 키를 확인하세요",
             403: "이 키로 해당 모델/기능을 쓸 권한이 없습니다",
@@ -116,6 +116,9 @@ def call_ai(prompt, model=DEFAULT_MODEL, temperature=DEFAULT_TEMPERATURE,
 
     print(f"[log] API 호출 1회 (url={API_URL}, model={model}, "
           f"temperature={temperature}, max_tokens={max_tokens})")
+    if data.get("stop_reason") == "max_tokens":
+        print(f"[경고] 답이 max_tokens({max_tokens})에서 잘렸습니다. "
+              f"--max-tokens 값을 늘려 다시 실행하세요")
     return text.strip()
 
 
@@ -131,11 +134,15 @@ def cmd_ping():
 
 
 def main():
-    if len(sys.argv) >= 2 and sys.argv[1] == "ping":
+    parser = argparse.ArgumentParser(description="gitgen: 커밋/PR 초안 만들기")
+    parser.add_argument("cmd", choices=["commit", "pr", "ping"])
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--temperature", type=float, default=DEFAULT_TEMPERATURE)
+    parser.add_argument("--max-tokens", type=int, default=None)  # 없으면 None(비어 있음)
+    args = parser.parse_args()
+    cmd = args.cmd
+    if cmd == "ping":
         return cmd_ping()
-    if len(sys.argv) < 2 or sys.argv[1] not in ("commit", "pr"):
-        sys.exit("사용법: python gitgen.py commit | pr | ping")
-    cmd = sys.argv[1]
 
     ensure_repo_root()
     status, diff, left_out = collect_changes()
@@ -162,24 +169,25 @@ def main():
             "예시:\n로그인 실패 메시지 개선\n\n- auth.py: 비밀번호 오류와 계정 없음 메시지를 분리\n\n"
             + changes
         )
-
         label = "커밋 메시지"
-        max_tokens = 300
+        command_default = 300
     else:
         prompt = (
             "다음 git 변경 사항을 보고 Pull Request 제목과 본문을 한국어로 쓰세요.\n"
             "규칙:\n"
-            # TODO 빈칸: PR 규칙 2~3줄. 위 commit 규칙처럼 "- …\n" 모양으로.
-            "-제목 1줄(최대 80자)로 지정합니다. \n"
-            "-본문에 Why, What, How to Test 섹션 헤더를 만드세요\n"
+            "- 제목 1줄(최대 80자)로 지정합니다.\n"
+            "- 본문에 Why, What, How to Test 섹션 헤더를 만드세요\n"
             "- 섹션마다 불릿을 1개 이상 만드세요\n\n"
             + changes
         )
         label = "PR 초안"
-        max_tokens = 800
+        command_default = 800
 
-    result = call_ai(prompt, max_tokens=max_tokens)
+    max_tokens = args.max_tokens or command_default
+     
+    result = call_ai(prompt, model=args.model, temperature=args.temperature, max_tokens=max_tokens)
     print_section(label, result)
+
 
 if __name__ == "__main__":
     main()
