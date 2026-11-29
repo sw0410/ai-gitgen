@@ -162,7 +162,9 @@ def main():
             "예시:\n로그인 실패 메시지 개선\n\n- auth.py: 비밀번호 오류와 계정 없음 메시지를 분리\n\n"
             + changes
         )
+
         label = "커밋 메시지"
+        max_tokens = 300
     else:
         prompt = (
             "다음 git 변경 사항을 보고 Pull Request 제목과 본문을 한국어로 쓰세요.\n"
@@ -174,8 +176,9 @@ def main():
             + changes
         )
         label = "PR 초안"
+        max_tokens = 800
 
-    result = call_ai(prompt)
+    result = call_ai(prompt, max_tokens=max_tokens)
     print_section(label, result)
 
 if __name__ == "__main__":
