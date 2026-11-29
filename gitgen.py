@@ -151,7 +151,14 @@ def main():
     print_section("변경 내용 (git diff --staged)", diff)
     if left_out:
         print("[안내] 이번 커밋에 들어가지 않는 변경: " + ", ".join(left_out))
-    print(f"[log] diff {len(diff.splitlines())}줄 수집, API 호출 0회")
+
+    prompt = (
+        "다음 git 변경 사항을 보고 커밋 제목을 한 줄로만 쓰세요. 설명 없이 제목만.\n\n"
+        f"[변경 파일]\n{status}\n[diff]\n{diff}"
+    )
+
+    title = call_ai(prompt)
+    print_section("커밋메세지 제목", title)
 
 
 if __name__ == "__main__":
