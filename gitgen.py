@@ -87,6 +87,7 @@ def call_ai(prompt, model=DEFAULT_MODEL, temperature=DEFAULT_TEMPERATURE,
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT_SEC) as res:
             data = json.load(res)
+            print("[응답]", data["id"], data["model"], data.get("stop_reason"))
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", errors="replace")
         # 서버가 보낸 JSON에서 error.type과 message만 뽑아 한 줄로 보인다.
@@ -137,7 +138,7 @@ def main():
     parser = argparse.ArgumentParser(description="gitgen: 커밋/PR 초안 만들기")
     parser.add_argument("cmd", choices=["commit", "pr", "ping"])
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--temperature", type=float, default=DEFAULT_TEMPERATURE)
+    parser.add_argument("--temperature", type=float, default=None)
     parser.add_argument("--max-tokens", type=int, default=None)  # 없으면 None(비어 있음)
     args = parser.parse_args()
     cmd = args.cmd
@@ -171,6 +172,7 @@ def main():
         )
         label = "커밋 메시지"
         command_default = 300
+        temp_default = 0.2
     else:
         prompt = (
             "다음 git 변경 사항을 보고 Pull Request 제목과 본문을 한국어로 쓰세요.\n"
@@ -182,10 +184,12 @@ def main():
         )
         label = "PR 초안"
         command_default = 800
+        temp_default = 0.5
 
     max_tokens = args.max_tokens or command_default
+    temperature = args.temperature if args.temperature is not None else temp_default
      
-    result = call_ai(prompt, model=args.model, temperature=args.temperature, max_tokens=max_tokens)
+    result = call_ai(prompt, model=args.model, temperature=temperature, max_tokens=max_tokens)
     print_section(label, result)
 
 
