@@ -189,9 +189,57 @@ def main():
     max_tokens = args.max_tokens or command_default
     temperature = args.temperature if args.temperature is not None else temp_default
      
-    result = call_ai(prompt, model=args.model, temperature=temperature, max_tokens=max_tokens)
-    print_section(label, result)
+    if cmd == "commit":
+        check = check_commit          # 함수도 변수에 담을 수 있음 (괄호 없이)
+    else:
+        check = check_pr
 
+    result = call_ai(prompt, model=args.model, temperature=temperature, max_tokens=max_tokens)
+    problems = check(result)
+
+    if problems:
+        print("[검사] 규칙을 어겨 한 번 더 만듭니다: " + ", ".join(problems))
+        result = call_ai(prompt, model=args.model, temperature=temperature,
+                         max_tokens= max_tokens + 1)      # ← 캐시를 피하려면?
+        problems = check(result)
+
+    print_section(label, result)
+    if cmd == "pr":
+        print_section("PR 제목 (다듬음)", find_pr_title(result))
+    if problems:
+        print_section("검사", "\n".join("- " + p for p in problems)
+                      + "\n이 초안은 규칙을 어겼습니다. 직접 확인한 뒤 고쳐 쓰세요.")
+
+def check_commit(text):
+    problems = []
+    title = text.strip().split("\n")[0]
+    if len(title) > 72:
+        problems.append(f"커밋 제목이 72자를 넘음 ({len(title)}자)")
+    return problems
+
+def clean_pr_title(line):
+    line = line.strip("`*# ")
+    if line.startswith("제목:"):
+        line = line[len("제목:"):].strip("`*# ")   # ← 여기도 같은 글자들로 벗김
+    return line
+
+def find_pr_title(text):
+    for line in text.strip().split("\n"):
+        line = clean_pr_title(line)
+        if line == "" or line.startswith("Pull Request") or line.startswith("---") or line.endswith("제목"):
+            continue                     # 빈 줄, 이름표 줄, 구분선은 건너뜀
+        return line                      # 처음 만나는 "진짜 글" 줄이 제목
+    return ""
+
+def check_pr(text):
+    problems = []
+    title = find_pr_title(text)
+    if len(title) > 80:
+        problems.append(f"PR 제목이 80자를 넘음 ({len(title)}자)")
+    for name in ["Why", "What", "How to Test"]:
+        if name not in text:
+            problems.append(f"PR 본문에 {name} 섹션이 없음")
+    return problems
 
 if __name__ == "__main__":
     main()
