@@ -11,6 +11,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+import re
 
 # --- AI API 설정 ---
 # 주소와 모델은 환경변수로 바꿀 수 있다 (기관 서버 등). 없으면 아래 기본값을 쓴다.
@@ -140,6 +141,7 @@ def main():
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--temperature", type=float, default=None)
     parser.add_argument("--max-tokens", type=int, default=None)  # 없으면 None(비어 있음)
+    parser.add_argument("--safe-mode", action="store_true")      
     args = parser.parse_args()
     cmd = args.cmd
     if cmd == "ping":
@@ -158,6 +160,13 @@ def main():
     if left_out:
         print("[안내] 이번 커밋에 들어가지 않는 변경: " + ", ".join(left_out))
 
+    if args.safe_mode:
+        masked = mask(diff)
+        if masked != diff:
+            print("[주의] 커밋할 변경에 키·이메일 모양이 있습니다. "
+                  "실제 키와 메일이 파일에 들어 있는지 확인하세요")
+        diff = masked
+        print("[safe-mode] diff에서 키·이메일 모양을 가린 뒤 보냅니다")
     changes = f"[변경 파일]\n{status}\n[diff]\n{diff}"
 
     if cmd == "commit":
@@ -209,6 +218,14 @@ def main():
     if problems:
         print_section("검사", "\n".join("- " + p for p in problems)
                       + "\n이 초안은 규칙을 어겼습니다. 직접 확인한 뒤 고쳐 쓰세요.")
+
+KEY_PATTERN = r"sk-[A-Za-z0-9_-]{10,}"                       # sk- 다음 영문·숫자·_- 10자 이상
+EMAIL_PATTERN = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+
+def mask(text):
+    text = re.sub(KEY_PATTERN, "***KEY***", text)
+    text = re.sub(EMAIL_PATTERN, "***EMAIL***", text)
+    return text
 
 def check_commit(text):
     problems = []
