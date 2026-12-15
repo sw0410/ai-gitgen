@@ -140,7 +140,7 @@ def main():
     parser.add_argument("cmd", choices=["commit", "pr", "ping"])
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--temperature", type=float, default=None)
-    parser.add_argument("--max-tokens", type=int, default=None)  # 없으면 None(비어 있음)
+    parser.add_argument("--max-tokens", type=int, default=None)  
     parser.add_argument("--safe-mode", action="store_true")      
     args = parser.parse_args()
     cmd = args.cmd
@@ -248,14 +248,32 @@ def find_pr_title(text):
         return line                      # 처음 만나는 "진짜 글" 줄이 제목
     return ""
 
+def count_bullets(text):                          
+    counts = {"Why": 0, "What": 0, "How to Test": 0}
+    current = None                                
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("-", "*")):     
+            if current:
+                counts[current] += 1
+        else:
+            for name in counts:
+                if name in stripped:
+                    current = name
+    return counts                                
+
+
 def check_pr(text):
     problems = []
     title = find_pr_title(text)
     if len(title) > 80:
         problems.append(f"PR 제목이 80자를 넘음 ({len(title)}자)")
+    counts = count_bullets(text)                  # ← 새 줄
     for name in ["Why", "What", "How to Test"]:
         if name not in text:
             problems.append(f"PR 본문에 {name} 섹션이 없음")
+        elif counts[name] == 0:                        # ← 새 줄 (빈칸: 불릿이 0개면)
+            problems.append(f"PR 본문 {name} 섹션에 불릿이 없음")   # ← 새 줄
     return problems
 
 if __name__ == "__main__":
