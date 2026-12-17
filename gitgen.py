@@ -130,7 +130,7 @@ def call_ai(prompt, model, temperature, max_tokens):
     except (KeyError, TypeError):
         sys.exit(f"[응답 형식 오류] 예상하지 못한 응답입니다: {str(data)[:300]}")
 
-    print(f"[log] API 호출 (url={API_URL}, model={model}, "        # ← 바꿈: "1회" 삭제 (합계는 main 끝에서)
+    print(f"[log] API 호출 (url={API_URL}, model={model}, "
           f"temperature={temperature}, max_tokens={max_tokens})")
     if data.get("stop_reason") == "max_tokens":
         print(f"[경고] 답이 max_tokens({max_tokens})에서 잘렸습니다. "
@@ -175,7 +175,7 @@ def main():
     if left_out:
         print("[안내] 이번 커밋에 들어가지 않는 변경: " + ", ".join(left_out))
 
-    print_section("변경 요약", run_git("diff", "--staged", "--stat"))   # ← 새 줄: add한 파일과 바뀐 줄 수
+    print_section("변경 요약", run_git("diff", "--staged", "--stat"))
 
     if args.safe_mode:
         masked = mask(diff)
@@ -194,14 +194,14 @@ def main():
     check = conf["check"]
 
     result = call_ai(prompt, model=args.model, temperature=temperature, max_tokens=max_tokens)
-    calls = 1                                                  # ← 새 줄: 첫 호출
+    calls = 1
     problems = check(result)
 
     if problems:
         print("[검사] 규칙을 어겨 한 번 더 만듭니다: " + ", ".join(problems))
         result = call_ai(prompt, model=args.model, temperature=temperature,
-                         max_tokens=max_tokens + 1)            # ← 바꿈: +1은 같은 요청의 캐시 답을 피하려고
-        calls += 1                                             # ← 새 줄: 재생성으로 한 번 더 부름
+                         max_tokens=max_tokens + 1)            # 같은 요청의 캐시 답을 피하려고
+        calls += 1
         problems = check(result)
 
     print_section(label, result)
@@ -210,7 +210,7 @@ def main():
     if problems:
         print_section("검사", "\n".join("- " + p for p in problems)
                       + "\n이 초안은 규칙을 어겼습니다. 직접 확인한 뒤 고쳐 쓰세요.")
-    print(f"[log] 이번 실행의 API 호출: 총 {calls}회")          # ← 새 줄: 합계 (권장 1~2회)
+    print(f"[log] 이번 실행의 API 호출: 총 {calls}회")
 
 
 KEY_PATTERN = r"sk-[A-Za-z0-9_-]{10,}"                       # sk- 다음 영문·숫자·_- 10자 이상
@@ -231,7 +231,7 @@ def check_commit(text):
 def clean_pr_title(line):
     line = line.strip("`*# ")
     if line.startswith("제목:"):
-        line = line[len("제목:"):].strip("`*# ")   # ← 여기도 같은 글자들로 벗김
+        line = line[len("제목:"):].strip("`*# ")
     return line
 
 def find_pr_title(text):
@@ -242,19 +242,19 @@ def find_pr_title(text):
         return line                      # 처음 만나는 "진짜 글" 줄이 제목
     return ""
 
-def count_bullets(text):                          
+def count_bullets(text):
     counts = {"Why": 0, "What": 0, "How to Test": 0}
-    current = None                                
+    current = None
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith(("-", "*")):     
+        if stripped.startswith(("-", "*")):
             if current:
                 counts[current] += 1
         else:
             for name in counts:
                 if name in stripped:
                     current = name
-    return counts                                
+    return counts
 
 
 def check_pr(text):
@@ -262,12 +262,12 @@ def check_pr(text):
     title = find_pr_title(text)
     if len(title) > 80:
         problems.append(f"PR 제목이 80자를 넘음 ({len(title)}자)")
-    counts = count_bullets(text)                  # ← 새 줄
+    counts = count_bullets(text)
     for name in ["Why", "What", "How to Test"]:
         if name not in text:
             problems.append(f"PR 본문에 {name} 섹션이 없음")
-        elif counts[name] == 0:                        # ← 새 줄 (빈칸: 불릿이 0개면)
-            problems.append(f"PR 본문 {name} 섹션에 불릿이 없음")   # ← 새 줄
+        elif counts[name] == 0:
+            problems.append(f"PR 본문 {name} 섹션에 불릿이 없음")
     return problems
 
 # --- 명령별 설정표 ---
