@@ -19,9 +19,24 @@ API_URL = os.environ.get("GITGEN_API_URL", "https://api.anthropic.com/v1/message
 API_KEY_ENV = "ANTHROPIC_API_KEY"
 API_VERSION = "2023-06-01"
 DEFAULT_MODEL = os.environ.get("GITGEN_MODEL", "claude-haiku-5-5")
-DEFAULT_TEMPERATURE = 0.3
-DEFAULT_MAX_TOKENS = 300
 TIMEOUT_SEC = 30
+
+# --- 명령별 프롬프트 규칙 ---
+COMMIT_RULES = (
+    "다음 git 변경 사항을 보고 커밋 메시지를 한국어로 쓰세요.\n"
+    "규칙:\n"
+    "- 첫 줄은 제목 한 줄, 그다음 빈 줄, 그다음 본문\n"
+    "- 본문은 '- '로 시작하는 불릿 1~2개, 바뀐 파일 이름을 넣을 것\n"
+    "- 마크다운, 이름표(제목:, 본문:), 백틱, 따옴표 없이 커밋 메시지만\n"
+    "예시:\n로그인 실패 메시지 개선\n\n- auth.py: 비밀번호 오류와 계정 없음 메시지를 분리\n\n"
+)
+PR_RULES = (
+    "다음 git 변경 사항을 보고 Pull Request 제목과 본문을 한국어로 쓰세요.\n"
+    "규칙:\n"
+    "- 제목 1줄(최대 80자)로 지정합니다.\n"
+    "- 본문에 Why, What, How to Test 섹션 헤더를 만드세요\n"
+    "- 섹션마다 불릿을 1개 이상 만드세요\n\n"
+)
 
 
 def run_git(*args):
@@ -61,8 +76,7 @@ def collect_changes():
     return status, diff, left_out
 
 
-def call_ai(prompt, model=DEFAULT_MODEL, temperature=DEFAULT_TEMPERATURE,
-            max_tokens=DEFAULT_MAX_TOKENS):
+def call_ai(prompt, model, temperature, max_tokens):
     """AI API를 1회 호출해 응답 텍스트를 돌려준다. 키는 환경변수에서만 읽는다."""
     key = os.environ.get(API_KEY_ENV)
     if not key:
@@ -116,7 +130,7 @@ def call_ai(prompt, model=DEFAULT_MODEL, temperature=DEFAULT_TEMPERATURE,
     except (KeyError, TypeError):
         sys.exit(f"[응답 형식 오류] 예상하지 못한 응답입니다: {str(data)[:300]}")
 
-    print(f"[log] API 호출 (url={API_URL}, model={model}, "        # ← 바꿈: "1회" 삭제 (합계는 main 끝에서)
+    print(f"[log] API 호출 (url={API_URL}, model={model}, "
           f"temperature={temperature}, max_tokens={max_tokens})")
     if data.get("stop_reason") == "max_tokens":
         print(f"[경고] 답이 max_tokens({max_tokens})에서 잘렸습니다. "
@@ -131,9 +145,10 @@ def print_section(title, body):
 
 def cmd_ping():
     """git 없이 API 연결만 확인한다 (스텝 2)."""
-    answer = call_ai("한 문장으로 짧게 인사해줘.")
+    conf = COMMANDS["ping"]
+    answer = call_ai("한 문장으로 짧게 인사해줘.", model=DEFAULT_MODEL,
+                     temperature=conf["temperature"], max_tokens=conf["max_tokens"])
     print_section("API 응답", answer)
-
 
 def main():
     parser = argparse.ArgumentParser(description="gitgen: 커밋/PR 초안 만들기")
@@ -160,7 +175,7 @@ def main():
     if left_out:
         print("[안내] 이번 커밋에 들어가지 않는 변경: " + ", ".join(left_out))
 
-    print_section("변경 요약", run_git("diff", "--staged", "--stat"))   # ← 새 줄: add한 파일과 바뀐 줄 수
+    print_section("변경 요약", run_git("diff", "--staged", "--stat"))
 
     if args.safe_mode:
         masked = mask(diff)
@@ -171,49 +186,22 @@ def main():
         print("[safe-mode] diff에서 키·이메일 모양을 가린 뒤 보냅니다")
     changes = f"[변경 파일]\n{status}\n[diff]\n{diff}"
 
-    if cmd == "commit":
-        prompt = (
-            "다음 git 변경 사항을 보고 커밋 메시지를 한국어로 쓰세요.\n"
-            "규칙:\n"
-            "- 첫 줄은 제목 한 줄, 그다음 빈 줄, 그다음 본문\n"
-            "- 본문은 '- '로 시작하는 불릿 1~2개, 바뀐 파일 이름을 넣을 것\n"
-            "- 마크다운, 이름표(제목:, 본문:), 백틱, 따옴표 없이 커밋 메시지만\n"
-            "예시:\n로그인 실패 메시지 개선\n\n- auth.py: 비밀번호 오류와 계정 없음 메시지를 분리\n\n"
-            + changes
-        )
-        label = "커밋 메시지"
-        command_default = 300
-        temp_default = 0.2
-    else:
-        prompt = (
-            "다음 git 변경 사항을 보고 Pull Request 제목과 본문을 한국어로 쓰세요.\n"
-            "규칙:\n"
-            "- 제목 1줄(최대 80자)로 지정합니다.\n"
-            "- 본문에 Why, What, How to Test 섹션 헤더를 만드세요\n"
-            "- 섹션마다 불릿을 1개 이상 만드세요\n\n"
-            + changes
-        )
-        label = "PR 초안"
-        command_default = 800
-        temp_default = 0.5
-
-    max_tokens = args.max_tokens or command_default
-    temperature = args.temperature if args.temperature is not None else temp_default
-
-    if cmd == "commit":
-        check = check_commit          # 함수도 변수에 담을 수 있음 (괄호 없이)
-    else:
-        check = check_pr
+    conf = COMMANDS[cmd]                      # 명령별 설정 (파일 아래쪽 COMMANDS 표)
+    prompt = conf["rules"] + changes
+    label = conf["label"]
+    max_tokens = args.max_tokens or conf["max_tokens"]
+    temperature = args.temperature if args.temperature is not None else conf["temperature"]
+    check = conf["check"]
 
     result = call_ai(prompt, model=args.model, temperature=temperature, max_tokens=max_tokens)
-    calls = 1                                                  # ← 새 줄: 첫 호출
+    calls = 1
     problems = check(result)
 
     if problems:
         print("[검사] 규칙을 어겨 한 번 더 만듭니다: " + ", ".join(problems))
         result = call_ai(prompt, model=args.model, temperature=temperature,
-                         max_tokens=max_tokens + 1)            # ← 바꿈: +1은 같은 요청의 캐시 답을 피하려고
-        calls += 1                                             # ← 새 줄: 재생성으로 한 번 더 부름
+                         max_tokens=max_tokens + 1)            # 같은 요청의 캐시 답을 피하려고
+        calls += 1
         problems = check(result)
 
     print_section(label, result)
@@ -222,7 +210,7 @@ def main():
     if problems:
         print_section("검사", "\n".join("- " + p for p in problems)
                       + "\n이 초안은 규칙을 어겼습니다. 직접 확인한 뒤 고쳐 쓰세요.")
-    print(f"[log] 이번 실행의 API 호출: 총 {calls}회")          # ← 새 줄: 합계 (권장 1~2회)
+    print(f"[log] 이번 실행의 API 호출: 총 {calls}회")
 
 
 KEY_PATTERN = r"sk-[A-Za-z0-9_-]{10,}"                       # sk- 다음 영문·숫자·_- 10자 이상
@@ -243,7 +231,7 @@ def check_commit(text):
 def clean_pr_title(line):
     line = line.strip("`*# ")
     if line.startswith("제목:"):
-        line = line[len("제목:"):].strip("`*# ")   # ← 여기도 같은 글자들로 벗김
+        line = line[len("제목:"):].strip("`*# ")
     return line
 
 def find_pr_title(text):
@@ -254,19 +242,19 @@ def find_pr_title(text):
         return line                      # 처음 만나는 "진짜 글" 줄이 제목
     return ""
 
-def count_bullets(text):                          
+def count_bullets(text):
     counts = {"Why": 0, "What": 0, "How to Test": 0}
-    current = None                                
+    current = None
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith(("-", "*")):     
+        if stripped.startswith(("-", "*")):
             if current:
                 counts[current] += 1
         else:
             for name in counts:
                 if name in stripped:
                     current = name
-    return counts                                
+    return counts
 
 
 def check_pr(text):
@@ -274,13 +262,23 @@ def check_pr(text):
     title = find_pr_title(text)
     if len(title) > 80:
         problems.append(f"PR 제목이 80자를 넘음 ({len(title)}자)")
-    counts = count_bullets(text)                  # ← 새 줄
+    counts = count_bullets(text)
     for name in ["Why", "What", "How to Test"]:
         if name not in text:
             problems.append(f"PR 본문에 {name} 섹션이 없음")
-        elif counts[name] == 0:                        # ← 새 줄 (빈칸: 불릿이 0개면)
-            problems.append(f"PR 본문 {name} 섹션에 불릿이 없음")   # ← 새 줄
+        elif counts[name] == 0:
+            problems.append(f"PR 본문 {name} 섹션에 불릿이 없음")
     return problems
+
+# --- 명령별 설정표 ---
+# check 함수들이 위에서 정의된 뒤에 담을 수 있어 여기에 둔다. main()은 맨 끝에서 실행되므로 괜찮다.
+COMMANDS = {
+    "commit": {"label": "커밋 메시지", "max_tokens": 300, "temperature": 0.2,
+               "rules": COMMIT_RULES, "check": check_commit},
+    "pr":     {"label": "PR 초안",     "max_tokens": 800, "temperature": 0.5,
+               "rules": PR_RULES,     "check": check_pr},
+    "ping":   {"max_tokens": 300, "temperature": 0.3},   # 연결 확인용, 검사 없음
+}
 
 if __name__ == "__main__":
     main()
