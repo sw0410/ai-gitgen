@@ -19,8 +19,6 @@ API_URL = os.environ.get("GITGEN_API_URL", "https://api.anthropic.com/v1/message
 API_KEY_ENV = "ANTHROPIC_API_KEY"
 API_VERSION = "2023-06-01"
 DEFAULT_MODEL = os.environ.get("GITGEN_MODEL", "claude-haiku-5-5")
-DEFAULT_TEMPERATURE = 0.3
-DEFAULT_MAX_TOKENS = 300
 TIMEOUT_SEC = 30
 
 # --- 명령별 프롬프트 규칙 ---
@@ -78,8 +76,7 @@ def collect_changes():
     return status, diff, left_out
 
 
-def call_ai(prompt, model=DEFAULT_MODEL, temperature=DEFAULT_TEMPERATURE,
-            max_tokens=DEFAULT_MAX_TOKENS):
+def call_ai(prompt, model, temperature, max_tokens):
     """AI API를 1회 호출해 응답 텍스트를 돌려준다. 키는 환경변수에서만 읽는다."""
     key = os.environ.get(API_KEY_ENV)
     if not key:
@@ -148,9 +145,10 @@ def print_section(title, body):
 
 def cmd_ping():
     """git 없이 API 연결만 확인한다 (스텝 2)."""
-    answer = call_ai("한 문장으로 짧게 인사해줘.")
+    conf = COMMANDS["ping"]
+    answer = call_ai("한 문장으로 짧게 인사해줘.", model=DEFAULT_MODEL,
+                     temperature=conf["temperature"], max_tokens=conf["max_tokens"])
     print_section("API 응답", answer)
-
 
 def main():
     parser = argparse.ArgumentParser(description="gitgen: 커밋/PR 초안 만들기")
@@ -273,11 +271,13 @@ def check_pr(text):
     return problems
 
 # --- 명령별 설정표 ---
+# check 함수들이 위에서 정의된 뒤에 담을 수 있어 여기에 둔다. main()은 맨 끝에서 실행되므로 괜찮다.
 COMMANDS = {
     "commit": {"label": "커밋 메시지", "max_tokens": 300, "temperature": 0.2,
                "rules": COMMIT_RULES, "check": check_commit},
     "pr":     {"label": "PR 초안",     "max_tokens": 800, "temperature": 0.5,
                "rules": PR_RULES,     "check": check_pr},
+    "ping":   {"max_tokens": 300, "temperature": 0.3},   # 연결 확인용, 검사 없음
 }
 
 if __name__ == "__main__":
