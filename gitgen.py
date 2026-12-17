@@ -23,6 +23,23 @@ DEFAULT_TEMPERATURE = 0.3
 DEFAULT_MAX_TOKENS = 300
 TIMEOUT_SEC = 30
 
+# --- 명령별 프롬프트 규칙 ---
+COMMIT_RULES = (
+    "다음 git 변경 사항을 보고 커밋 메시지를 한국어로 쓰세요.\n"
+    "규칙:\n"
+    "- 첫 줄은 제목 한 줄, 그다음 빈 줄, 그다음 본문\n"
+    "- 본문은 '- '로 시작하는 불릿 1~2개, 바뀐 파일 이름을 넣을 것\n"
+    "- 마크다운, 이름표(제목:, 본문:), 백틱, 따옴표 없이 커밋 메시지만\n"
+    "예시:\n로그인 실패 메시지 개선\n\n- auth.py: 비밀번호 오류와 계정 없음 메시지를 분리\n\n"
+)
+PR_RULES = (
+    "다음 git 변경 사항을 보고 Pull Request 제목과 본문을 한국어로 쓰세요.\n"
+    "규칙:\n"
+    "- 제목 1줄(최대 80자)로 지정합니다.\n"
+    "- 본문에 Why, What, How to Test 섹션 헤더를 만드세요\n"
+    "- 섹션마다 불릿을 1개 이상 만드세요\n\n"
+)
+
 
 def run_git(*args):
     """git 명령을 실행하고 표준출력을 문자열로 돌려준다."""
@@ -171,39 +188,12 @@ def main():
         print("[safe-mode] diff에서 키·이메일 모양을 가린 뒤 보냅니다")
     changes = f"[변경 파일]\n{status}\n[diff]\n{diff}"
 
-    if cmd == "commit":
-        prompt = (
-            "다음 git 변경 사항을 보고 커밋 메시지를 한국어로 쓰세요.\n"
-            "규칙:\n"
-            "- 첫 줄은 제목 한 줄, 그다음 빈 줄, 그다음 본문\n"
-            "- 본문은 '- '로 시작하는 불릿 1~2개, 바뀐 파일 이름을 넣을 것\n"
-            "- 마크다운, 이름표(제목:, 본문:), 백틱, 따옴표 없이 커밋 메시지만\n"
-            "예시:\n로그인 실패 메시지 개선\n\n- auth.py: 비밀번호 오류와 계정 없음 메시지를 분리\n\n"
-            + changes
-        )
-        label = "커밋 메시지"
-        command_default = 300
-        temp_default = 0.2
-    else:
-        prompt = (
-            "다음 git 변경 사항을 보고 Pull Request 제목과 본문을 한국어로 쓰세요.\n"
-            "규칙:\n"
-            "- 제목 1줄(최대 80자)로 지정합니다.\n"
-            "- 본문에 Why, What, How to Test 섹션 헤더를 만드세요\n"
-            "- 섹션마다 불릿을 1개 이상 만드세요\n\n"
-            + changes
-        )
-        label = "PR 초안"
-        command_default = 800
-        temp_default = 0.5
-
-    max_tokens = args.max_tokens or command_default
-    temperature = args.temperature if args.temperature is not None else temp_default
-
-    if cmd == "commit":
-        check = check_commit          # 함수도 변수에 담을 수 있음 (괄호 없이)
-    else:
-        check = check_pr
+    conf = COMMANDS[cmd]                      # 명령별 설정 (파일 아래쪽 COMMANDS 표)
+    prompt = conf["rules"] + changes
+    label = conf["label"]
+    max_tokens = args.max_tokens or conf["max_tokens"]
+    temperature = args.temperature if args.temperature is not None else conf["temperature"]
+    check = conf["check"]
 
     result = call_ai(prompt, model=args.model, temperature=temperature, max_tokens=max_tokens)
     calls = 1                                                  # ← 새 줄: 첫 호출
@@ -281,6 +271,14 @@ def check_pr(text):
         elif counts[name] == 0:                        # ← 새 줄 (빈칸: 불릿이 0개면)
             problems.append(f"PR 본문 {name} 섹션에 불릿이 없음")   # ← 새 줄
     return problems
+
+# --- 명령별 설정표 ---
+COMMANDS = {
+    "commit": {"label": "커밋 메시지", "max_tokens": 300, "temperature": 0.2,
+               "rules": COMMIT_RULES, "check": check_commit},
+    "pr":     {"label": "PR 초안",     "max_tokens": 800, "temperature": 0.5,
+               "rules": PR_RULES,     "check": check_pr},
+}
 
 if __name__ == "__main__":
     main()
