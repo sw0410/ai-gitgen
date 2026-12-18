@@ -12,6 +12,7 @@ import sys
 import urllib.error
 import urllib.request
 
+from checks import check_commit, check_pr, find_pr_title
 from safety import mask
 
 # --- AI API 설정 ---
@@ -216,57 +217,8 @@ def main():
     print(f"[log] 이번 실행의 API 호출: 총 {calls}회")
 
 
-def check_commit(text):
-    problems = []
-    title = text.strip().split("\n")[0]
-    if len(title) > 72:
-        problems.append(f"커밋 제목이 72자를 넘음 ({len(title)}자)")
-    return problems
-
-def clean_pr_title(line):
-    line = line.strip("`*# ")
-    if line.startswith("제목:"):
-        line = line[len("제목:"):].strip("`*# ")
-    return line
-
-def find_pr_title(text):
-    for line in text.strip().split("\n"):
-        line = clean_pr_title(line)
-        if line == "" or line.startswith("Pull Request") or line.startswith("---") or line.endswith("제목"):
-            continue                     # 빈 줄, 이름표 줄, 구분선은 건너뜀
-        return line                      # 처음 만나는 "진짜 글" 줄이 제목
-    return ""
-
-def count_bullets(text):
-    counts = {"Why": 0, "What": 0, "How to Test": 0}
-    current = None
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith(("-", "*")):
-            if current:
-                counts[current] += 1
-        else:
-            for name in counts:
-                if name in stripped:
-                    current = name
-    return counts
-
-
-def check_pr(text):
-    problems = []
-    title = find_pr_title(text)
-    if len(title) > 80:
-        problems.append(f"PR 제목이 80자를 넘음 ({len(title)}자)")
-    counts = count_bullets(text)
-    for name in ["Why", "What", "How to Test"]:
-        if name not in text:
-            problems.append(f"PR 본문에 {name} 섹션이 없음")
-        elif counts[name] == 0:
-            problems.append(f"PR 본문 {name} 섹션에 불릿이 없음")
-    return problems
-
 # --- 명령별 설정표 ---
-# check 함수들이 위에서 정의된 뒤에 담을 수 있어 여기에 둔다. main()은 맨 끝에서 실행되므로 괜찮다.
+# check 함수는 checks.py에서 가져온다.
 COMMANDS = {
     "commit": {"label": "커밋 메시지", "max_tokens": 300, "temperature": 0.2,
                "rules": COMMIT_RULES, "check": check_commit},
