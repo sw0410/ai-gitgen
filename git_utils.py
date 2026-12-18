@@ -3,6 +3,8 @@ import os
 import subprocess
 import sys
 
+from models import GitChanges
+
 
 def run_git(*args):
     """git 명령을 실행하고 표준출력을 문자열로 돌려준다."""
@@ -29,7 +31,7 @@ def ensure_repo_root():
 
 
 def collect_changes():
-    """변경 파일 목록(status), add한 변경(diff --staged), 커밋에 안 들어가는 파일을 모은다.
+    """변경 파일 목록(status), add한 변경(diff --staged), 커밋에 안 들어가는 파일을 모아 GitChanges로 돌려준다.
 
     커밋 메시지는 커밋될 내용, 즉 add한 것(staged)만 설명해야 하므로 --staged만 보낸다.
     """
@@ -38,4 +40,4 @@ def collect_changes():
     # status --short 한 줄 = "XY 경로". X = add한 쪽, Y = add 안 한 쪽.
     # Y가 비어 있지 않으면(수정 후 add 안 함 " M", 새 파일 "??") 이번 커밋에 안 들어간다.
     left_out = [line[3:] for line in status.splitlines() if line[1] != " "]
-    return status, diff, left_out
+    return GitChanges(status=status, diff=diff, left_out=left_out)

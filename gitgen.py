@@ -38,20 +38,21 @@ def main():
         return cmd_ping()
 
     ensure_repo_root()
-    status, diff, left_out = collect_changes()
+    changes = collect_changes()
 
-    if not status.strip():
+    if not changes.status.strip():
         print("변경 사항이 없습니다")
         return
-    if not diff.strip():
+    if not changes.diff.strip():
         print("add한 변경이 없습니다. 커밋할 파일을 먼저 git add 하세요.")
-        print("  add 안 한 파일: " + ", ".join(left_out))
+        print("  add 안 한 파일: " + ", ".join(changes.left_out))
         return
-    if left_out:
-        print("[안내] 이번 커밋에 들어가지 않는 변경: " + ", ".join(left_out))
+    if changes.left_out:
+        print("[안내] 이번 커밋에 들어가지 않는 변경: " + ", ".join(changes.left_out))
 
     print_section("변경 요약", run_git("diff", "--staged", "--stat"))
 
+    diff = changes.diff                       # 보낼 diff (safe-mode면 가린 것으로 바뀜)
     if args.safe_mode:
         masked = mask(diff)
         if masked != diff:
@@ -59,10 +60,10 @@ def main():
                   "실제 키와 메일이 파일에 들어 있는지 확인하세요")
         diff = masked
         print("[safe-mode] diff에서 키·이메일 모양을 가린 뒤 보냅니다")
-    changes = f"[변경 파일]\n{status}\n[diff]\n{diff}"
+    changes_text = f"[변경 파일]\n{changes.status}\n[diff]\n{diff}"
 
     conf = COMMANDS[cmd]                      # 명령별 설정 (파일 아래쪽 COMMANDS 표)
-    prompt = conf["rules"] + changes
+    prompt = conf["rules"] + changes_text
     label = conf["label"]
     max_tokens = args.max_tokens or conf["max_tokens"]
     temperature = args.temperature if args.temperature is not None else conf["temperature"]
