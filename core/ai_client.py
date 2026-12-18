@@ -5,7 +5,7 @@ import sys
 import urllib.error
 import urllib.request
 
-from settings import API_KEY_ENV, API_URL, API_VERSION, TIMEOUT_SEC
+from core.settings import API_KEY_ENV, API_URL, API_VERSION, TIMEOUT_SEC
 
 
 def call_ai(prompt, model, temperature, max_tokens):

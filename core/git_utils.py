@@ -3,7 +3,7 @@ import os
 import subprocess
 import sys
 
-from models import GitChanges
+from core.models import GitChanges
 
 
 def run_git(*args):

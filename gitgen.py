@@ -6,11 +6,11 @@
 """
 import argparse
 
-from ai_client import call_ai
-from git_utils import collect_changes, ensure_repo_root, run_git
-from checks import check_commit, check_pr, find_pr_title
-from safety import mask
-from settings import COMMIT_RULES, DEFAULT_MODEL, PR_RULES
+from core.ai_client import call_ai
+from core.git_utils import collect_changes, ensure_repo_root, run_git
+from core.checks import check_commit, check_pr, find_pr_title
+from core.safety import mask
+from core.settings import COMMIT_RULES, DEFAULT_MODEL, PR_RULES
 
 
 def print_section(title, body):
