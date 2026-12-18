@@ -15,6 +15,24 @@ Python 3.10 이상이면 됩니다. 표준 라이브러리만 써서 따로 설�
     cd ~/my-project
     python3 ~/ai-gitgen/gitgen.py commit
 
+### 파일 구성
+
+실행은 `gitgen.py` 하나로 하고, 하는 일마다 나눈 부품은 `core/` 폴더에 있습니다.
+`gitgen.py`가 바로 옆의 `core/`를 찾아 쓰므로, 다른 곳으로 옮길 때는 둘을 함께 옮기세요.
+
+    ai-gitgen/
+    ├── gitgen.py          실행 파일: 옵션 읽기 → 변경 모으기 → AI 호출 → 검사·재생성 → 출력
+    └── core/
+        ├── settings.py    API 주소·모델·시간 제한, 커밋·PR 프롬프트 규칙
+        ├── git_utils.py   git 실행, 루트 확인, add 한 변경 모으기
+        ├── ai_client.py   AI API 호출과 오류 안내
+        ├── checks.py      초안 검사 (제목 길이, PR 섹션·불릿)
+        ├── safety.py      --safe-mode의 키·이메일 가리기
+        └── models.py      모듈 사이에 주고받는 값 (GitChanges)
+
+무엇이 궁금한지에 따라 한 파일만 열면 됩니다. 모델이나 프롬프트를 바꾸려면 `settings.py`,
+API 오류 안내는 `ai_client.py`, 검사 규칙은 `checks.py`입니다.
+
 ## 환경변수 (API Key) 설정
 
 키는 코드나 파일에 적지 않고 터미널 환경변수로만 넣습니다. 터미널을 새로 열면 다시 넣어야 합니다.
