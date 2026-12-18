@@ -11,7 +11,8 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
-import re
+
+from safety import mask
 
 # --- AI API 설정 ---
 # 주소와 모델은 환경변수로 바꿀 수 있다 (기관 서버 등). 없으면 아래 기본값을 쓴다.
@@ -214,14 +215,6 @@ def main():
                       + "\n이 초안은 규칙을 어겼습니다. 직접 확인한 뒤 고쳐 쓰세요.")
     print(f"[log] 이번 실행의 API 호출: 총 {calls}회")
 
-
-KEY_PATTERN = r"sk-[A-Za-z0-9_-]{10,}"                       # sk- 다음 영문·숫자·_- 10자 이상
-EMAIL_PATTERN = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
-
-def mask(text):
-    text = re.sub(KEY_PATTERN, "***KEY***", text)
-    text = re.sub(EMAIL_PATTERN, "***EMAIL***", text)
-    return text
 
 def check_commit(text):
     problems = []
