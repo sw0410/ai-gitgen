@@ -99,6 +99,10 @@ def call_ai(prompt, model, temperature, max_tokens):
         },
     )
 
+    # 보내기 전에 무엇을 어디로 보내는지 남긴다 (실패해도 이 줄은 화면에 남음)
+    print(f"[log] API 호출 (url={API_URL}, model={model}, "
+          f"temperature={temperature}, max_tokens={max_tokens})")
+
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT_SEC) as res:
             data = json.load(res)
@@ -130,8 +134,6 @@ def call_ai(prompt, model, temperature, max_tokens):
     except (KeyError, TypeError):
         sys.exit(f"[응답 형식 오류] 예상하지 못한 응답입니다: {str(data)[:300]}")
 
-    print(f"[log] API 호출 (url={API_URL}, model={model}, "
-          f"temperature={temperature}, max_tokens={max_tokens})")
     if data.get("stop_reason") == "max_tokens":
         print(f"[경고] 답이 max_tokens({max_tokens})에서 잘렸습니다. "
               f"--max-tokens 값을 늘려 다시 실행하세요")
