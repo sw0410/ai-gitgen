@@ -40,7 +40,7 @@ Python 3.10 이상이면 됩니다. 표준 라이브러리만 써서 따로 설�
 
 옵션 값은 세 단계로 정해집니다. 옵션을 주면 그 값을, 안 주면 명령별 기본값을 씁니다.
 
-| 실행 | args.max_tokens | command_default | 실제로 보내는 값 |
+| 실행 | args.max_tokens | COMMANDS 기본값 | 실제로 보내는 값 |
 |---|---|---|---|
 | `commit` | None | 300 | 300 |
 | `commit --max-tokens 500` | 500 | 300 | 500 |
@@ -58,8 +58,8 @@ Python 3.10 이상이면 됩니다. 표준 라이브러리만 써서 따로 설�
      gitgen.py | 16 +++++++++++-----
      1 file changed, 11 insertions(+), 5 deletions(-)
 
-    [응답] msg_011Ci3BdfmqwaXYzkBBzFi1h claude-haiku-4-5-20251001 end_turn
     [log] API 호출 (url=https://copa.codyssey.kr/v1/messages, model=claude-sonnet-4, temperature=0.2, max_tokens=300)
+    [응답] msg_011Ci3BdfmqwaXYzkBBzFi1h claude-haiku-4-5-20251001 end_turn
     ==================================================
     [커밋 메시지]
     ==================================================
@@ -75,8 +75,8 @@ Python 3.10 이상이면 됩니다. 표준 라이브러리만 써서 따로 설�
 README 작성 PR에서 실제로 실행한 결과입니다(2026-12-15). AI 초안에 `# Pull Request`, `## 제목` 같은 이름표가 붙었지만, `PR 제목 (다듬음)` 칸에서 제목만 꺼냈습니다.
 
 ```
-[응답] msg_011Ci3Mx9dKKtnR26bzLXaHW claude-haiku-4-5-20251001 end_turn
 [log] API 호출 (url=https://copa.codyssey.kr/v1/messages, model=claude-sonnet-4, temperature=0.5, max_tokens=800)
+[응답] msg_011Ci3Mx9dKKtnR26bzLXaHW claude-haiku-4-5-20251001 end_turn
 ==================================================
 [PR 초안]
 ==================================================
