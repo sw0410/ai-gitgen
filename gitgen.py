@@ -31,7 +31,12 @@ def main():
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--temperature", type=float, default=None)
     parser.add_argument("--max-tokens", type=int, default=None)
-    parser.add_argument("--safe-mode", action="store_true")
+    # safe-mode는 기본으로 켜져 있다. 끄려면 --no-safe-mode.
+    # (--safe-mode는 예전 명령과 맞추려고 남겨 둠, 줘도 결과는 같다)
+    parser.add_argument("--safe-mode", dest="safe_mode",
+                        action="store_true", default=True)
+    parser.add_argument("--no-safe-mode", dest="safe_mode",
+                        action="store_false")
     args = parser.parse_args()
     cmd = args.cmd
     if cmd == "ping":
@@ -59,7 +64,10 @@ def main():
             print("[주의] 커밋할 변경에 키·이메일 모양이 있습니다. "
                   "실제 키와 메일이 파일에 들어 있는지 확인하세요")
         diff = masked
-        print("[safe-mode] diff에서 키·이메일 모양을 가린 뒤 보냅니다")
+        print("[safe-mode] diff에서 키·이메일 모양을 가린 뒤 보냅니다"
+              " (끄려면 --no-safe-mode)")
+    else:
+        print("[안내] safe-mode 꺼짐: diff를 가리지 않고 그대로 보냅니다")
     changes_text = f"[변경 파일]\n{changes.status}\n[diff]\n{diff}"
 
     conf = COMMANDS[cmd]                      # 명령별 설정 (파일 아래쪽 COMMANDS 표)
