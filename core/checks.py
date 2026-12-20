@@ -27,7 +27,9 @@ def count_bullets(text):
     current = None
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith(("-", "*")):
+        # 불릿은 기호 다음에 빈칸이 있는 줄("- ", "* ")만 센다.
+        # "**Why**" 같은 굵은 헤더나 "---" 구분선은 불릿이 아니다.
+        if stripped.startswith(("- ", "* ")):
             if current:
                 counts[current] += 1
         else:
