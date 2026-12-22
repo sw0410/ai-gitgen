@@ -85,7 +85,7 @@ def main():
     else:
         title, draft, notes = fix_pr(result)
         print_section(label, draft)
-        print_section("PR 제목 (다듬음)", title)
+        print_section("PR 제목", title)
     if notes:
         print_section("직접 확인할 곳", "\n".join("- " + n for n in notes))
     print("[log] 이번 실행의 API 호출: 총 1회")
