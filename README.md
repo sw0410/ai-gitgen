@@ -36,36 +36,30 @@ API 오류 안내는 `ai_client.py`, 검사 규칙은 `checks.py`입니다.
 ### 실행 흐름
 
 ```mermaid
-%%{init: {'flowchart': {'wrappingWidth': 500}}}%%
+%%{init: {'flowchart': {'wrappingWidth': 400}}}%%
 flowchart TD
-    subgraph before["보내기 전 (내 컴퓨터)"]
-        A["1. 명령·옵션 입력<br/>gitgen.main"] --> B["2. 저장소 루트 확인<br/>git_utils.ensure_repo_root<br/><b>종료 조건: 루트 아님</b>"]
-        B --> C["3. add한 변경 수집<br/>git_utils.collect_changes<br/><b>종료 조건: 변경 없음, add 안 함</b>"]
-        C --> D["4. 키·이메일 마스킹<br/>safety.mask"]
-        D --> E["5. 프롬프트 생성<br/>gitgen.main"]
-        E --> F["6. 요청 생성<br/>ai_client.call_ai, try 앞<br/><b>종료 조건: 키 없음</b>"]
-    end
-    subgraph server["보낸 뒤 (AI 서버)"]
-        G["7. API 호출 1회<br/>ai_client.call_ai, try부터<br/><b>종료 조건: 거절, 연결 실패, 시간 초과</b>"]
-    end
-    subgraph after["받은 뒤 (내 컴퓨터)"]
-        H["8. 형식 검사·후처리<br/>checks.fix_commit, fix_pr"] --> I["9. 초안 출력<br/>gitgen.print_section"]
-    end
-    before ==> server ==> after ==> P(["사용자 검토"])
-    classDef step fill:#ffffff,stroke:#8c959f,color:#1f2328
-    classDef stop fill:#ffebe9,stroke:#cf222e,color:#1f2328
-    classDef person fill:#dafbe1,stroke:#1a7f37,color:#1f2328
-    class A,D,E,H,I step
-    class B,C,F,G stop
-    class P person
-    style before fill:#f6f8fa,stroke:#d0d7de,color:#1f2328
-    style server fill:#ddf4ff,stroke:#0969da,color:#1f2328
-    style after fill:#f6f8fa,stroke:#d0d7de,color:#1f2328
+    A["명령 입력<br/>gitgen.py: main()"] --> B["변경 수집<br/>git_utils.py: collect_changes()"]
+    B --> C{"add한 변경<br/>있음?"}
+    C -- 아니오 --> X["종료<br/>API 호출 없음"]
+    C -- 예 --> D["키·이메일 마스킹<br/>safety.py: mask()"]
+    D --> E["프롬프트 생성<br/>gitgen.py: main()"]
+    E --> F["AI API 호출<br/>ai_client.py: call_ai()"]
+    F --> G{"응답<br/>정상?"}
+    G -- 아니오 --> Y["종료<br/>오류 원인 출력"]
+    G -- 예 --> H["형식 후처리<br/>checks.py: fix_commit(), fix_pr()"]
+    H --> I["초안 출력<br/>gitgen.py: print_section()"]
+
+    classDef step fill:#DBEAFE,stroke:#2563EB,color:#172554
+    classDef ask fill:#FEF3C7,stroke:#D97706,color:#451A03
+    classDef stop fill:#FEE2E2,stroke:#DC2626,color:#450A0A
+    classDef done fill:#DCFCE7,stroke:#16A34A,color:#052E16
+    class A,B,D,E,F,H step
+    class C,G ask
+    class X,Y stop
+    class I done
 ```
 
-- 큰 칸 셋은 코드가 AI 서버로 요청을 **보내기 전, 보낸 뒤, 받은 뒤**입니다.
-- 빨간 상자는 프로그램이 원인을 알리고 종료할 수 있는 곳입니다.
-- 상자 둘째 줄은 `파일.함수` 이름입니다. 프롬프트 규칙과 API 주소·모델은 `settings.py`에서 꺼내 씁니다.
+상자 둘째 줄은 `파일: 함수()`입니다. `gitgen.py`를 뺀 파일은 모두 `core/`에 있고, 프롬프트 규칙과 API 주소·모델은 `core/settings.py`에서 가져옵니다.
 
 ## 환경변수 (API Key) 설정
 
