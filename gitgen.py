@@ -8,7 +8,7 @@ import argparse
 
 from core.ai_client import call_ai
 from core.git_utils import collect_changes, ensure_repo_root, run_git
-from core.checks import check_commit, check_pr, find_pr_title
+from core.checks import fix_commit, fix_pr
 from core.safety import mask
 from core.settings import COMMIT_RULES, DEFAULT_MODEL, PR_RULES
 
@@ -75,36 +75,29 @@ def main():
     label = conf["label"]
     max_tokens = args.max_tokens or conf["max_tokens"]
     temperature = args.temperature if args.temperature is not None else conf["temperature"]
-    check = conf["check"]
 
     result = call_ai(prompt, model=args.model, temperature=temperature, max_tokens=max_tokens)
-    calls = 1
-    problems = check(result)
 
-    if problems:
-        print("[검사] 규칙을 어겨 한 번 더 만듭니다: " + ", ".join(problems))
-        result = call_ai(prompt, model=args.model, temperature=temperature,
-                         max_tokens=max_tokens + 1)            # 같은 요청의 캐시 답을 피하려고
-        calls += 1
-        problems = check(result)
-
-    print_section(label, result)
-    if cmd == "pr":
-        print_section("PR 제목 (다듬음)", find_pr_title(result))
-    if problems:
-        print_section("검사", "\n".join("- " + p for p in problems)
-                      + "\n이 초안은 규칙을 어겼습니다. 직접 확인한 뒤 고쳐 쓰세요.")
-    print(f"[log] 이번 실행의 API 호출: 총 {calls}회")
+    # AI는 한 번만 부르고, 규칙에 안 맞는 모양은 코드가 다듬는다 (후처리)
+    if cmd == "commit":
+        draft, notes = fix_commit(result)
+        print_section(label, draft)
+    else:
+        title, draft, notes = fix_pr(result)
+        print_section(label, draft)
+        print_section("PR 제목 (다듬음)", title)
+    if notes:
+        print_section("직접 확인할 곳", "\n".join("- " + n for n in notes))
+    print("[log] 이번 실행의 API 호출: 총 1회")
 
 
 # --- 명령별 설정표 ---
-# check 함수는 checks.py에서 가져온다.
 COMMANDS = {
     "commit": {"label": "커밋 메시지", "max_tokens": 300, "temperature": 0.2,
-               "rules": COMMIT_RULES, "check": check_commit},
+               "rules": COMMIT_RULES},
     "pr":     {"label": "PR 초안",     "max_tokens": 800, "temperature": 0.5,
-               "rules": PR_RULES,     "check": check_pr},
-    "ping":   {"max_tokens": 300, "temperature": 0.3},   # 연결 확인용, 검사 없음
+               "rules": PR_RULES},
+    "ping":   {"max_tokens": 300, "temperature": 0.3},   # 연결 확인용
 }
 
 if __name__ == "__main__":
