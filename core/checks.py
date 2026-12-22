@@ -25,7 +25,7 @@ def fix_commit(text):
     short = shorten(title, COMMIT_TITLE_MAX)
     notes = []
     if short != title:
-        notes.append(f"커밋 제목 {len(title)}자를 {len(short)}자로 줄임. 원래 제목: {title}")
+        notes.append(f"커밋 제목이 {COMMIT_TITLE_MAX}자를 넘어 줄였습니다. 원래 제목: {title}")
     return short + newline + body, notes
 
 
@@ -73,7 +73,7 @@ def fix_pr(text):
     title = find_pr_title(text)
     short = shorten(title, PR_TITLE_MAX)
     if short != title:
-        notes.append(f"PR 제목 {len(title)}자를 {len(short)}자로 줄임. 원래 제목은 초안에 있음")
+        notes.append(f"PR 제목이 {PR_TITLE_MAX}자를 넘어 줄였습니다. 원래 제목은 초안에 있습니다")
 
     found = scan_sections(text)
     lines = text.splitlines()
@@ -88,8 +88,6 @@ def fix_pr(text):
         lines += ["", f"### {name}", PLACEHOLDER]
 
     for name in PR_SECTIONS:
-        if name in missing:
-            notes.append(f"{name} 섹션이 없어 빈칸을 넣음")
-        elif name in empty:
-            notes.append(f"{name} 섹션에 불릿이 없어 빈칸을 넣음")
+        if name in missing or name in empty:
+            notes.append(f"{name} 섹션에 한 개 이상의 항목이 필요합니다")
     return short, "\n".join(lines), notes

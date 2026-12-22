@@ -87,8 +87,7 @@ def main():
         print_section(label, draft)
         print_section("PR 제목 (다듬음)", title)
     if notes:
-        print_section("직접 확인할 곳", "\n".join("- " + n for n in notes)
-                      + "\n커밋이나 PR에 쓰기 전에 고치거나 채우세요.")
+        print_section("직접 확인할 곳", "\n".join("- " + n for n in notes))
     print("[log] 이번 실행의 API 호출: 총 1회")
 
 
