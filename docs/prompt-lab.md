@@ -5,7 +5,7 @@ gitgen이 쓴 글은 정답이 아니라 **초안**입니다. 초안을 고쳐�
 ## 1. 형식: 프롬프트에 적은 형식 규칙이 지켜지지 않을 수 있다
 
 - 초안: `` `add AI-generated commit title suggestion using call_ai` `` (백틱, 영어) / PR 제목에 `**제목:**`, `## Pull Request 제목`, 코드 블록
-- 최종: `feat: add AI-generated commit title suggestion using call_ai` / `PR 제목 (다듬음)` 칸에서 이름표를 벗김
+- 최종: `feat: add AI-generated commit title suggestion using call_ai` / `PR 제목` 칸에서 이름표를 벗김
 - 배운 것: 프롬프트에 규칙과 예시를 넣으면 확률은 낮아지지만 0이 되지는 않습니다. 길이·섹션·불릿은 코드로 검사하고, 덧붙은 이름표와 백틱은 코드로 지웁니다.
 
 ## 2. 사실: AI는 받지 않은 정보를 추측해서 쓴다
