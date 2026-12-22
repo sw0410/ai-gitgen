@@ -21,8 +21,8 @@ def print_section(title, body):
 def cmd_ping():
     """git 없이 API 연결만 확인한다 (스텝 2)."""
     conf = COMMANDS["ping"]
-    answer = call_ai("한 문장으로 짧게 인사해줘.", model=DEFAULT_MODEL,
-                     temperature=conf["temperature"], max_tokens=conf["max_tokens"])
+    answer, _ = call_ai("한 문장으로 짧게 인사해줘.", model=DEFAULT_MODEL,
+                        temperature=conf["temperature"], max_tokens=conf["max_tokens"])
     print_section("API 응답", answer)
 
 def main():
@@ -77,23 +77,27 @@ def main():
     temperature = args.temperature if args.temperature is not None else conf["temperature"]
     check = conf["check"]
 
-    result = call_ai(prompt, model=args.model, temperature=temperature, max_tokens=max_tokens)
+    result, truncated = call_ai(prompt, model=args.model, temperature=temperature,
+                                max_tokens=max_tokens)
     calls = 1
     problems = check(result)
 
-    if problems:
+    # 잘린 답은 같은 상한으로 다시 만들어도 또 잘리므로 재생성하지 않는다
+    if problems and not truncated:
         print("[검사] 규칙을 어겨 한 번 더 만듭니다: " + ", ".join(problems))
-        result = call_ai(prompt, model=args.model, temperature=temperature,
-                         max_tokens=max_tokens + 1)            # 같은 요청의 캐시 답을 피하려고
+        result, truncated = call_ai(prompt, model=args.model, temperature=temperature,
+                                    max_tokens=max_tokens + 1)   # 같은 요청의 캐시 답을 피하려고
         calls += 1
         problems = check(result)
+    if truncated:
+        problems.insert(0, "답이 max_tokens에서 잘려 끝까지 쓰지 못함")
 
     print_section(label, result)
     if cmd == "pr":
         print_section("PR 제목 (다듬음)", find_pr_title(result))
     if problems:
         print_section("검사", "\n".join("- " + p for p in problems)
-                      + "\n이 초안은 규칙을 어겼습니다. 직접 확인한 뒤 고쳐 쓰세요.")
+                      + "\n이 초안은 그대로 쓰지 마세요. 직접 확인한 뒤 고쳐 쓰세요.")
     print(f"[log] 이번 실행의 API 호출: 총 {calls}회")
 
 
