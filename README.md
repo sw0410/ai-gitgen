@@ -35,9 +35,22 @@ API 오류 안내는 `ai_client.py`, 검사 규칙은 `checks.py`입니다.
 
 ### 실행 흐름
 
-![gitgen 실행 흐름](docs/flow.png)
+```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 400}}}%%
+flowchart TD
+    A["1. 명령과 옵션 읽기<br/>gitgen.py · main"] --> B["2. 저장소 루트 확인<br/>git_utils · ensure_repo_root"]
+    B --> C["3. add한 변경 모으기<br/>git_utils · collect_changes"]
+    C --> D{"변경 있나?"}
+    D -- 없음 --> X(["안내하고 끝<br/>AI를 부르지 않음"])
+    D -- 있음 --> E["4. 키·이메일 가리기<br/>safety · mask"]
+    E --> F["5. 규칙과 변경 합치기<br/>gitgen.py · main"]
+    F --> G["6. AI 한 번 부르기<br/>ai_client · call_ai"]
+    G -- 실패 --> Y(["원인을 알리고 끝"])
+    G -- 답 받음 --> H["7. 모양 다듬기<br/>checks · fix_commit, fix_pr"]
+    H --> I(["초안 출력<br/>사람이 확인"])
+```
 
-가로 칸은 그 일을 하는 파일, 위에서 아래는 실행 순서입니다. 일이 끝날 때마다 `gitgen.py`의 `main`으로 돌아와 다음 파일에 넘깁니다. 변경이 없거나 add 한 것이 없으면 AI를 부르지 않고 끝나고, 받은 초안이 규칙에 안 맞으면 AI를 다시 부르지 않고 코드가 다듬습니다. `settings.py`는 값을 꺼내 쓰기만 하는 곳입니다.
+위에서 아래가 실행 순서이고, 상자 아랫줄은 그 일을 하는 파일과 함수입니다. AI는 한 번만 부르고, 받은 초안이 규칙에 안 맞으면 코드가 모양을 다듬습니다. 프롬프트 규칙과 API 주소·모델은 `settings.py`에서 꺼내 씁니다.
 
 ## 환경변수 (API Key) 설정
 
