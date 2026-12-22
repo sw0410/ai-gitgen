@@ -35,9 +35,31 @@ API 오류 안내는 `ai_client.py`, 검사 규칙은 `checks.py`입니다.
 
 ### 실행 흐름
 
-![gitgen 실행 흐름](docs/flow.png)
+```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 400}}}%%
+flowchart TD
+    A["명령 입력<br/>gitgen.py: main()"] --> B["변경 수집<br/>git_utils.py: collect_changes()"]
+    B --> C{"add한 변경<br/>있음?"}
+    C -- 아니오 --> X["종료<br/>API 호출 없음"]
+    C -- 예 --> D["키·이메일 마스킹<br/>safety.py: mask()"]
+    D --> E["프롬프트 생성<br/>gitgen.py: main()"]
+    E --> F["AI API 호출<br/>ai_client.py: call_ai()"]
+    F --> G{"응답<br/>정상?"}
+    G -- 아니오 --> Y["종료<br/>오류 원인 출력"]
+    G -- 예 --> H["형식 후처리<br/>checks.py: fix_commit(), fix_pr()"]
+    H --> I["초안 출력<br/>gitgen.py: print_section()"]
 
-가로 칸은 그 일을 하는 파일, 위에서 아래는 실행 순서입니다. 일이 끝날 때마다 `gitgen.py`의 `main`으로 돌아와 다음 파일에 넘깁니다. 변경이 없거나 add 한 것이 없으면 AI를 부르지 않고 끝나고, 받은 초안이 규칙에 안 맞으면 AI를 다시 부르지 않고 코드가 다듬습니다. `settings.py`는 값을 꺼내 쓰기만 하는 곳입니다.
+    classDef step fill:#DBEAFE,stroke:#2563EB,color:#172554
+    classDef ask fill:#FEF3C7,stroke:#D97706,color:#451A03
+    classDef stop fill:#FEE2E2,stroke:#DC2626,color:#450A0A
+    classDef done fill:#DCFCE7,stroke:#16A34A,color:#052E16
+    class A,B,D,E,F,H step
+    class C,G ask
+    class X,Y stop
+    class I done
+```
+
+상자 둘째 줄은 `파일: 함수()`입니다. `gitgen.py`를 뺀 파일은 모두 `core/`에 있고, 프롬프트 규칙과 API 주소·모델은 `core/settings.py`에서 가져옵니다.
 
 ## 환경변수 (API Key) 설정
 
