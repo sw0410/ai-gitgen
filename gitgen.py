@@ -8,7 +8,7 @@ import argparse
 
 from core.ai_client import call_ai
 from core.git_utils import collect_changes, ensure_repo_root, run_git
-from core.checks import check_commit, check_pr, find_pr_title
+from core.checks import fix_commit, fix_pr
 from core.safety import mask
 from core.settings import COMMIT_RULES, DEFAULT_MODEL, PR_RULES
 
@@ -21,8 +21,8 @@ def print_section(title, body):
 def cmd_ping():
     """git 없이 API 연결만 확인한다 (스텝 2)."""
     conf = COMMANDS["ping"]
-    answer, _ = call_ai("한 문장으로 짧게 인사해줘.", model=DEFAULT_MODEL,
-                        temperature=conf["temperature"], max_tokens=conf["max_tokens"])
+    answer = call_ai("한 문장으로 짧게 인사해줘.", model=DEFAULT_MODEL,
+                     temperature=conf["temperature"], max_tokens=conf["max_tokens"])
     print_section("API 응답", answer)
 
 def main():
@@ -75,40 +75,30 @@ def main():
     label = conf["label"]
     max_tokens = args.max_tokens or conf["max_tokens"]
     temperature = args.temperature if args.temperature is not None else conf["temperature"]
-    check = conf["check"]
 
-    result, truncated = call_ai(prompt, model=args.model, temperature=temperature,
-                                max_tokens=max_tokens)
-    calls = 1
-    problems = check(result)
+    result = call_ai(prompt, model=args.model, temperature=temperature, max_tokens=max_tokens)
 
-    # 잘린 답은 같은 상한으로 다시 만들어도 또 잘리므로 재생성하지 않는다
-    if problems and not truncated:
-        print("[검사] 규칙을 어겨 한 번 더 만듭니다: " + ", ".join(problems))
-        result, truncated = call_ai(prompt, model=args.model, temperature=temperature,
-                                    max_tokens=max_tokens + 1)   # 같은 요청의 캐시 답을 피하려고
-        calls += 1
-        problems = check(result)
-    if truncated:
-        problems.insert(0, "답이 max_tokens에서 잘려 끝까지 쓰지 못함")
-
-    print_section(label, result)
-    if cmd == "pr":
-        print_section("PR 제목 (다듬음)", find_pr_title(result))
-    if problems:
-        print_section("검사", "\n".join("- " + p for p in problems)
-                      + "\n이 초안은 그대로 쓰지 마세요. 직접 확인한 뒤 고쳐 쓰세요.")
-    print(f"[log] 이번 실행의 API 호출: 총 {calls}회")
+    # AI는 한 번만 부르고, 규칙에 안 맞는 모양은 코드가 다듬는다 (후처리)
+    if cmd == "commit":
+        draft, notes = fix_commit(result)
+        print_section(label, draft)
+    else:
+        title, draft, notes = fix_pr(result)
+        print_section(label, draft)
+        print_section("PR 제목 (다듬음)", title)
+    if notes:
+        print_section("고친 곳", "\n".join("- " + n for n in notes)
+                      + "\n커밋이나 PR에 쓰기 전에 직접 확인하고 채우세요.")
+    print("[log] 이번 실행의 API 호출: 총 1회")
 
 
 # --- 명령별 설정표 ---
-# check 함수는 checks.py에서 가져온다.
 COMMANDS = {
     "commit": {"label": "커밋 메시지", "max_tokens": 300, "temperature": 0.2,
-               "rules": COMMIT_RULES, "check": check_commit},
+               "rules": COMMIT_RULES},
     "pr":     {"label": "PR 초안",     "max_tokens": 800, "temperature": 0.5,
-               "rules": PR_RULES,     "check": check_pr},
-    "ping":   {"max_tokens": 300, "temperature": 0.3},   # 연결 확인용, 검사 없음
+               "rules": PR_RULES},
+    "ping":   {"max_tokens": 300, "temperature": 0.3},   # 연결 확인용
 }
 
 if __name__ == "__main__":

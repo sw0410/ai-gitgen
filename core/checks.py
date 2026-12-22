@@ -1,18 +1,40 @@
-"""AI가 만든 초안이 규칙(제목 길이, PR 섹션·불릿)을 지켰는지 검사한다."""
+"""AI가 만든 초안을 검사하고, 규칙(제목 길이, PR 섹션·불릿)에 맞게 다듬는다.
+
+AI를 다시 부르지 않는다. 내용을 지어내지 않고, 고친 곳은 notes로 돌려준다.
+"""
+
+COMMIT_TITLE_MAX = 72
+PR_TITLE_MAX = 80
+PR_SECTIONS = ["Why", "What", "How to Test"]
+PLACEHOLDER = "- (직접 작성하세요)"
 
 
-def check_commit(text):
-    problems = []
-    title = text.strip().split("\n")[0]
-    if len(title) > 72:
-        problems.append(f"커밋 제목이 72자를 넘음 ({len(title)}자)")
-    return problems
+def shorten(title, limit):
+    """제목이 limit자를 넘으면 낱말 중간이 아니라 띄어쓰기에서 자른다."""
+    if len(title) <= limit:
+        return title
+    cut = title[:limit]
+    if title[limit] != " " and " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip()
+
+
+def fix_commit(text):
+    """커밋 초안을 다듬어 (초안, 고친 곳 목록)을 돌려준다."""
+    title, newline, body = text.strip().partition("\n")
+    short = shorten(title, COMMIT_TITLE_MAX)
+    notes = []
+    if short != title:
+        notes.append(f"커밋 제목 {len(title)}자를 {len(short)}자로 줄임. 원래 제목: {title}")
+    return short + newline + body, notes
+
 
 def clean_pr_title(line):
     line = line.strip("`*# ")
     if line.startswith("제목:"):
         line = line[len("제목:"):].strip("`*# ")
     return line
+
 
 def find_pr_title(text):
     for line in text.strip().split("\n"):
@@ -22,32 +44,52 @@ def find_pr_title(text):
         return line                      # 처음 만나는 "진짜 글" 줄이 제목
     return ""
 
-def count_bullets(text):
-    counts = {"Why": 0, "What": 0, "How to Test": 0}
+
+def is_bullet(line):
+    # 불릿은 기호 다음에 빈칸이 있는 줄("- ", "* ")만 센다.
+    # "**Why**" 같은 굵은 헤더나 "---" 구분선은 불릿이 아니다.
+    return line.strip().startswith(("- ", "* "))
+
+
+def scan_sections(text):
+    """섹션마다 헤더의 줄 번호와 불릿 수를 센다. 헤더가 없는 섹션은 빠진다."""
+    found = {}
     current = None
-    for line in text.splitlines():
-        stripped = line.strip()
-        # 불릿은 기호 다음에 빈칸이 있는 줄("- ", "* ")만 센다.
-        # "**Why**" 같은 굵은 헤더나 "---" 구분선은 불릿이 아니다.
-        if stripped.startswith(("- ", "* ")):
+    for number, line in enumerate(text.splitlines()):
+        if is_bullet(line):
             if current:
-                counts[current] += 1
-        else:
-            for name in counts:
-                if name in stripped:
-                    current = name
-    return counts
+                found[current]["bullets"] += 1
+            continue
+        for name in PR_SECTIONS:
+            if name in line:
+                found.setdefault(name, {"bullets": 0})["line"] = number
+                current = name
+    return found
 
 
-def check_pr(text):
-    problems = []
+def fix_pr(text):
+    """PR 초안을 다듬어 (제목, 초안, 고친 곳 목록)을 돌려준다."""
+    notes = []
     title = find_pr_title(text)
-    if len(title) > 80:
-        problems.append(f"PR 제목이 80자를 넘음 ({len(title)}자)")
-    counts = count_bullets(text)
-    for name in ["Why", "What", "How to Test"]:
-        if name not in text:
-            problems.append(f"PR 본문에 {name} 섹션이 없음")
-        elif counts[name] == 0:
-            problems.append(f"PR 본문 {name} 섹션에 불릿이 없음")
-    return problems
+    short = shorten(title, PR_TITLE_MAX)
+    if short != title:
+        notes.append(f"PR 제목 {len(title)}자를 {len(short)}자로 줄임. 원래 제목은 초안에 있음")
+
+    found = scan_sections(text)
+    lines = text.splitlines()
+    # 불릿이 없는 섹션: 헤더 바로 아래에 빈칸을 넣는다.
+    # 앞에 줄을 넣으면 뒤쪽 줄 번호가 밀리므로 아래쪽 섹션부터 넣는다.
+    empty = [name for name in found if found[name]["bullets"] == 0]
+    for name in sorted(empty, key=lambda n: found[n]["line"], reverse=True):
+        lines.insert(found[name]["line"] + 1, PLACEHOLDER)
+    # 아예 없는 섹션: 맨 끝에 헤더와 빈칸을 붙인다.
+    missing = [name for name in PR_SECTIONS if name not in found]
+    for name in missing:
+        lines += ["", f"### {name}", PLACEHOLDER]
+
+    for name in PR_SECTIONS:
+        if name in missing:
+            notes.append(f"{name} 섹션이 없어 빈칸을 넣음")
+        elif name in empty:
+            notes.append(f"{name} 섹션에 불릿이 없어 빈칸을 넣음")
+    return short, "\n".join(lines), notes

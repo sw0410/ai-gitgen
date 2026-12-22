@@ -9,7 +9,7 @@ from core.settings import API_KEY_ENV, API_URL, API_VERSION, TIMEOUT_SEC
 
 
 def call_ai(prompt, model, temperature, max_tokens):
-    """AI API를 1회 호출해 (응답 텍스트, 잘렸는지)를 돌려준다. 키는 환경변수에서만 읽는다."""
+    """AI API를 1회 호출해 응답 텍스트를 돌려준다. 키는 환경변수에서만 읽는다."""
     key = os.environ.get(API_KEY_ENV)
     if not key:
         sys.exit(f"[설정 오류] 환경변수 {API_KEY_ENV}가 없습니다.\n"
@@ -66,8 +66,7 @@ def call_ai(prompt, model, temperature, max_tokens):
     except (KeyError, TypeError):
         sys.exit(f"[응답 형식 오류] 예상하지 못한 응답입니다: {str(data)[:300]}")
 
-    truncated = data.get("stop_reason") == "max_tokens"
-    if truncated:
+    if data.get("stop_reason") == "max_tokens":
         print(f"[경고] 답이 max_tokens({max_tokens})에서 잘렸습니다. "
               f"--max-tokens 값을 늘려 다시 실행하세요")
-    return text.strip(), truncated
+    return text.strip()
