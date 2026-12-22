@@ -1,6 +1,6 @@
 """AI가 만든 초안을 검사하고, 규칙(제목 길이, PR 섹션·불릿)에 맞게 다듬는다.
 
-AI를 다시 부르지 않는다. 내용을 지어내지 않고, 고친 곳은 notes로 돌려준다.
+AI를 다시 부르지 않는다. 내용을 지어내지 않고, 사람이 확인할 곳은 notes로 돌려준다.
 """
 
 COMMIT_TITLE_MAX = 72
@@ -20,7 +20,7 @@ def shorten(title, limit):
 
 
 def fix_commit(text):
-    """커밋 초안을 다듬어 (초안, 고친 곳 목록)을 돌려준다."""
+    """커밋 초안을 다듬어 (초안, 확인할 곳 목록)을 돌려준다."""
     title, newline, body = text.strip().partition("\n")
     short = shorten(title, COMMIT_TITLE_MAX)
     notes = []
@@ -68,7 +68,7 @@ def scan_sections(text):
 
 
 def fix_pr(text):
-    """PR 초안을 다듬어 (제목, 초안, 고친 곳 목록)을 돌려준다."""
+    """PR 초안을 다듬어 (제목, 초안, 확인할 곳 목록)을 돌려준다."""
     notes = []
     title = find_pr_title(text)
     short = shorten(title, PR_TITLE_MAX)
