@@ -36,21 +36,36 @@ API 오류 안내는 `ai_client.py`, 검사 규칙은 `checks.py`입니다.
 ### 실행 흐름
 
 ```mermaid
-%%{init: {'flowchart': {'wrappingWidth': 400}}}%%
+%%{init: {'flowchart': {'wrappingWidth': 500}}}%%
 flowchart TD
-    A["1. 명령·옵션 입력<br/>gitgen.py · main"] --> B["2. 저장소 루트 확인<br/>git_utils · ensure_repo_root"]
-    B --> C["3. add한 변경 수집<br/>git_utils · collect_changes"]
-    C --> D{"add한 변경 확인"}
-    D -- 없음 --> X(["종료<br/>변경 없음 안내, API 호출 0회"])
-    D -- 있음 --> E["4. 키·이메일 마스킹<br/>safety · mask"]
-    E --> F["5. 프롬프트 생성 (규칙 + 변경)<br/>gitgen.py · main"]
-    F --> G["6. AI API 호출 (1회)<br/>ai_client · call_ai"]
-    G -- 호출 실패 --> Y(["종료<br/>오류 원인 출력"])
-    G -- 응답 수신 --> H["7. 형식 검사·후처리<br/>checks · fix_commit, fix_pr"]
-    H --> I(["종료<br/>초안 출력, 사용자 검토"])
+    subgraph before["보내기 전 (내 컴퓨터)"]
+        A["1. 명령·옵션 입력<br/>gitgen.main"] --> B["2. 저장소 루트 확인<br/>git_utils.ensure_repo_root<br/><b>종료 조건: 루트 아님</b>"]
+        B --> C["3. add한 변경 수집<br/>git_utils.collect_changes<br/><b>종료 조건: 변경 없음, add 안 함</b>"]
+        C --> D["4. 키·이메일 마스킹<br/>safety.mask"]
+        D --> E["5. 프롬프트 생성<br/>gitgen.main"]
+        E --> F["6. 요청 생성<br/>ai_client.call_ai, try 앞<br/><b>종료 조건: 키 없음</b>"]
+    end
+    subgraph server["보낸 뒤 (AI 서버)"]
+        G["7. API 호출 1회<br/>ai_client.call_ai, try부터<br/><b>종료 조건: 거절, 연결 실패, 시간 초과</b>"]
+    end
+    subgraph after["받은 뒤 (내 컴퓨터)"]
+        H["8. 형식 검사·후처리<br/>checks.fix_commit, fix_pr"] --> I["9. 초안 출력<br/>gitgen.print_section"]
+    end
+    before ==> server ==> after ==> P(["사용자 검토"])
+    classDef step fill:#ffffff,stroke:#8c959f,color:#1f2328
+    classDef stop fill:#ffebe9,stroke:#cf222e,color:#1f2328
+    classDef person fill:#dafbe1,stroke:#1a7f37,color:#1f2328
+    class A,D,E,H,I step
+    class B,C,F,G stop
+    class P person
+    style before fill:#f6f8fa,stroke:#d0d7de,color:#1f2328
+    style server fill:#ddf4ff,stroke:#0969da,color:#1f2328
+    style after fill:#f6f8fa,stroke:#d0d7de,color:#1f2328
 ```
 
-위에서 아래가 실행 순서이고, 상자 아랫줄은 그 일을 하는 파일과 함수입니다. AI API는 한 번만 호출하고, 초안이 형식 규칙에 안 맞으면 코드가 후처리합니다. 프롬프트 규칙과 API 주소·모델은 `settings.py`에서 꺼내 씁니다.
+- 큰 칸 셋은 코드가 AI 서버로 요청을 **보내기 전, 보낸 뒤, 받은 뒤**입니다.
+- 빨간 상자는 프로그램이 원인을 알리고 종료할 수 있는 곳입니다.
+- 상자 둘째 줄은 `파일.함수` 이름입니다. 프롬프트 규칙과 API 주소·모델은 `settings.py`에서 꺼내 씁니다.
 
 ## 환경변수 (API Key) 설정
 
