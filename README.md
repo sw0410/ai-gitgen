@@ -38,19 +38,19 @@ API 오류 안내는 `ai_client.py`, 검사 규칙은 `checks.py`입니다.
 ```mermaid
 %%{init: {'flowchart': {'wrappingWidth': 400}}}%%
 flowchart TD
-    A["1. 명령과 옵션 읽기<br/>gitgen.py · main"] --> B["2. 저장소 루트 확인<br/>git_utils · ensure_repo_root"]
-    B --> C["3. add한 변경 모으기<br/>git_utils · collect_changes"]
-    C --> D{"변경 있나?"}
-    D -- 없음 --> X(["안내하고 끝<br/>AI를 부르지 않음"])
-    D -- 있음 --> E["4. 키·이메일 가리기<br/>safety · mask"]
-    E --> F["5. 규칙과 변경 합치기<br/>gitgen.py · main"]
-    F --> G["6. AI 한 번 부르기<br/>ai_client · call_ai"]
-    G -- 실패 --> Y(["원인을 알리고 끝"])
-    G -- 답 받음 --> H["7. 모양 다듬기<br/>checks · fix_commit, fix_pr"]
-    H --> I(["초안 출력<br/>사람이 확인"])
+    A["1. 명령·옵션 입력<br/>gitgen.py · main"] --> B["2. 저장소 루트 확인<br/>git_utils · ensure_repo_root"]
+    B --> C["3. add한 변경 수집<br/>git_utils · collect_changes"]
+    C --> D{"add한 변경 확인"}
+    D -- 없음 --> X(["종료<br/>변경 없음 안내, API 호출 0회"])
+    D -- 있음 --> E["4. 키·이메일 마스킹<br/>safety · mask"]
+    E --> F["5. 프롬프트 생성 (규칙 + 변경)<br/>gitgen.py · main"]
+    F --> G["6. AI API 호출 (1회)<br/>ai_client · call_ai"]
+    G -- 호출 실패 --> Y(["종료<br/>오류 원인 출력"])
+    G -- 응답 수신 --> H["7. 형식 검사·후처리<br/>checks · fix_commit, fix_pr"]
+    H --> I(["종료<br/>초안 출력, 사용자 검토"])
 ```
 
-위에서 아래가 실행 순서이고, 상자 아랫줄은 그 일을 하는 파일과 함수입니다. AI는 한 번만 부르고, 받은 초안이 규칙에 안 맞으면 코드가 모양을 다듬습니다. 프롬프트 규칙과 API 주소·모델은 `settings.py`에서 꺼내 씁니다.
+위에서 아래가 실행 순서이고, 상자 아랫줄은 그 일을 하는 파일과 함수입니다. AI API는 한 번만 호출하고, 초안이 형식 규칙에 안 맞으면 코드가 후처리합니다. 프롬프트 규칙과 API 주소·모델은 `settings.py`에서 꺼내 씁니다.
 
 ## 환경변수 (API Key) 설정
 
