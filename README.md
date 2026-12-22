@@ -248,3 +248,96 @@ diff는 외부 API로 나가므로 safe-mode가 **기본으로 켜져 있습니�
 ### 요청한 모델과 답한 모델
 
 기관 게이트웨이는 요청한 모델과 다른 모델로 답할 수 있습니다. 위 예시도 `claude-sonnet-4`로 요청했지만 `[응답]` 줄에는 `claude-haiku-4-5-20251001`이 찍혔습니다. 실제로 답한 모델은 `[응답]` 줄에서 확인하세요.
+
+## 시연
+
+명령을 순서대로 붙여 넣으면 됩니다. 약 5분 걸립니다. AI가 쓰는 문장은 실행할 때마다 조금 다릅니다.
+
+### 준비
+
+export 세 줄을 넣은 터미널에서:
+
+```
+cd ai-gitgen
+git switch main
+git pull
+git status
+python3 gitgen.py ping
+```
+
+`git status`가 깨끗하고 `ping`에 인사가 나오면 준비가 끝난 것입니다. 5번에서 README 변경을 되돌리므로 꼭 깨끗한 상태에서 시작합니다.
+
+### A. 잘 작동하는 예시
+
+#### 1. 커밋 메시지
+
+```
+echo "- 시연 줄" >> README.md
+git add README.md
+python3 gitgen.py commit
+```
+
+**설명:** add한 변경만 읽어서 커밋 메시지 초안을 만듭니다.
+
+**볼 곳:** `[변경 요약]` → `[커밋 메시지]` → `총 1회`
+
+#### 2. PR 초안과 가리기
+
+```
+echo "KEY=sk-test1234567890 a@b.com" > memo.txt
+git add memo.txt
+python3 gitgen.py pr
+```
+
+**설명:** 가짜 키와 메일을 넣고, AI에게 보내기 전에 가려지는지 확인합니다.
+
+**볼 곳:** `[주의]` → Why / What / How to Test → `[PR 제목]`
+
+### B. 옵션을 조절하는 예시
+
+#### 3. 커밋 답 길이 줄이기
+
+```
+python3 gitgen.py commit --max-tokens 10
+```
+
+**설명:** 기본값은 300인데 10으로 줄이면 답이 중간에 잘립니다.
+
+**볼 곳:** `[log]`의 `max_tokens=10` → `[경고]` → 끊긴 제목
+
+#### 4. PR 답 길이 줄이기 (형식 후처리)
+
+```
+python3 gitgen.py pr --max-tokens 60
+```
+
+**설명:** PR 기본값은 800인데 60으로 줄이면 섹션이 빠집니다. 이때 AI를 다시 부르지 않고, 직접 쓸 칸을 넣어 알립니다.
+
+**볼 곳:** `(직접 작성하세요)` → `[직접 확인할 곳]` → `총 1회`
+
+### C. 종료하는 예시
+
+#### 5. 정리하고, 변경이 없을 때
+
+```
+git restore --staged .
+git restore README.md
+rm memo.txt
+python3 gitgen.py commit
+```
+
+**설명:** 변경이 없으면 AI를 부르지 않고 종료합니다.
+
+**볼 곳:** `변경 사항이 없습니다`
+
+#### 6. 키가 없을 때
+
+```
+env -u ANTHROPIC_API_KEY python3 gitgen.py ping
+```
+
+**설명:** 키가 없으면 서버로 보내기 전에 멈추고 넣는 방법을 알립니다.
+
+**볼 곳:** `[설정 오류]`
+
+이 명령은 한 번만 키를 빼고 실행하므로 export를 다시 하지 않아도 됩니다.
