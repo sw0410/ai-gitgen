@@ -92,7 +92,43 @@ flowchart TD
 | `commit --max-tokens 500` | 500 | 300 | 500 |
 | `pr` | None | 800 | 800 |
 
-커밋 메시지는 제목 한 줄과 불릿 1~2개라 필요한 출력량이 적고, 바뀐 사실을 그대로 요약하는 일이라 표현의 다양성이 덜 필요합니다. 그래서 max_tokens 300, temperature 0.2로 두었습니다. PR은 Why / What / How to Test 세 섹션을 써야 해서 더 길고(300으로는 What 도중에 잘렸습니다), 여러 변경을 묶어 설명하느라 표현의 폭이 조금 더 필요해 800, 0.5로 두었습니다. temperature는 같은 diff로 실험했을 때 0에서는 제목이 1가지, 1에서는 3가지로 나와, 값이 클수록 표현이 흔들린다는 것을 확인했습니다.
+### max_tokens와 temperature를 이렇게 정한 이유
+
+**max_tokens**는 답 길이의 상한입니다. 답이 상한에 닿으면 중간에 잘립니다.
+
+| 명령 | 값 | 이유 |
+|---|---|---|
+| `commit` | 300 | 제목 한 줄과 불릿 1~2개라 짧습니다 |
+| `pr` | 800 | 섹션이 세 개라 깁니다. 300은 What에서, 500은 How to Test에서 잘렸습니다 |
+
+**temperature**는 표현이 얼마나 다양하게 나오는지를 정합니다. 답 길이와는 상관없습니다. 같은 diff로 3번씩 실행하니 0은 제목이 1가지, 1은 3가지 나왔습니다.
+
+| 명령 | 값 | 이유 |
+|---|---|---|
+| `commit` | 0.2 | 바뀐 사실을 그대로 요약하므로 매번 비슷하게 나오는 편이 좋습니다 |
+| `pr` | 0.5 | 여러 변경을 풀어서 설명하므로 표현의 폭이 조금 더 필요합니다 |
+
+### 직접 비교해 보기
+
+파일을 고치고 `git add` 한 뒤 실행합니다.
+
+    python3 gitgen.py commit                      # 기본값 300
+    python3 gitgen.py commit --max-tokens 10      # 답이 잘림
+
+`--max-tokens 10`으로 실행한 결과입니다(2026-12-22). 제목이 중간에 끊기고 `[경고]`가 나옵니다.
+
+    [log] API 호출 (url=https://copa.codyssey.kr/v1/messages, model=claude-sonnet-4, temperature=0.2, max_tokens=10)
+    [응답] msg_011CiGC4KJHYvsgmtGNrdW8t claude-sonnet-4-6 max_tokens
+    [경고] 답이 max_tokens(10)에서 잘렸습니다. --max-tokens 값을 늘려 다시 실행하세요
+    ==================================================
+    [커밋 메시지]
+    ==================================================
+    README.md에 학습 내용
+
+temperature는 여러 번 실행해 제목이 얼마나 달라지는지 비교합니다. 확률로 고르므로 차이가 안 보일 때도 있습니다.
+
+    python3 gitgen.py commit --temperature 0
+    python3 gitgen.py commit --temperature 1
 
 ## 출력 예시
 
